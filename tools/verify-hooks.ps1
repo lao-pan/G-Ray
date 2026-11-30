@@ -43,14 +43,14 @@ Assert-Call $renderBlocks 'func_147753_b' '(Z)V' 'Field field_147837_f:Z'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($Artifact)
 try {
-    foreach ($required in 'META-INF/MANIFEST.MF','mcmod.info','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
+    foreach ($required in 'META-INF/MANIFEST.MF','LICENSE','mcmod.info','grayxray-logo.png','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
         if ($null -eq $zip.GetEntry($required)) { throw "Missing artifact entry: $required" }
     }
     $reader = [IO.StreamReader]::new($zip.GetEntry('META-INF/MANIFEST.MF').Open())
     try { if ($reader.ReadToEnd() -notmatch '(?m)^FMLCorePlugin: gray\.Core\r?$') { throw 'Wrong manifest bootstrap class' } }
     finally { $reader.Dispose() }
     foreach ($entry in $zip.Entries) {
-        if ($entry.Name -eq '' -or $entry.FullName -match '^(?:META-INF/MANIFEST\.MF|mcmod\.info|mixins\.grayxray\.json|assets/grayxray/lang/(?:en_US|zh_CN)\.lang)$') { continue }
+        if ($entry.Name -eq '' -or $entry.FullName -match '^(?:META-INF/MANIFEST\.MF|LICENSE|mcmod\.info|grayxray-logo\.png|mixins\.grayxray\.json|assets/grayxray/lang/(?:en_US|zh_CN)\.lang)$') { continue }
         if ($entry.FullName -notmatch '^gray/(?:[\w$]+/)*[\w$]+\.class$') { throw "Unexpected artifact entry: $($entry.FullName)" }
         $stream = [IO.BinaryReader]::new($entry.Open())
         try { $header = $stream.ReadBytes(8) }

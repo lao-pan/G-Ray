@@ -78,8 +78,8 @@ $testCp = @($tests,$testCp,$commonsLang,$commonsIo) -join [IO.Path]::PathSeparat
 Invoke-Tool java @('-ea','-cp',$testCp,'gray.RuleTest',$run)
 
 $manifest = Join-Path $root 'tools/manifest.mf'
-$candidate = Join-Path $run 'G-Ray-0.2.0-alpha.3.jar'
-Invoke-Tool jar @('--create','--file',$candidate,'--manifest',$manifest,'-C',$classes,'.','-C',(Join-Path $root 'src/main/resources'),'.')
+$candidate = Join-Path $run 'G-Ray-0.1.0.jar'
+Invoke-Tool jar @('--create','--file',$candidate,'--manifest',$manifest,'-C',$classes,'.','-C',(Join-Path $root 'src/main/resources'),'.','-C',$root,'LICENSE')
 & (Join-Path $PSScriptRoot 'verify-hooks.ps1') $candidate $angelica $mcSrg
 $artifact = Join-Path $dist (Split-Path -Leaf $candidate)
 Copy-Item -LiteralPath $candidate -Destination $artifact -Force

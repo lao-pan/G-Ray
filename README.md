@@ -1,6 +1,10 @@
 # G-Ray for GTNH
 
-看楼下机器再也不用拆地板了！G-Ray 是给Minecraft 1.7.10（特指GTNH）做的客户端 Mod，可以临时隐藏挡视线的方块。
+[English](README.en.md) · [MIT 许可证](LICENSE)
+
+<img src="src/main/resources/grayxray-logo.png" alt="G-Ray 像素图标" width="128">
+
+看楼下机器再也不用拆地板了！G-Ray 是给 Minecraft 1.7.10（特指 GTNH）做的客户端 Mod，可以临时隐藏挡视线的方块。
 
 ## 功能
 
@@ -10,9 +14,11 @@
 
 ## 安装与使用
 
-1. 从 GitHub 的 Releases 下载 G-Ray 的 `.jar`，放进客户端实例的 `.minecraft/mods`。
+当前版本适用于 GTNH 2.9.2（Angelica 2.2.46、GregTech 5.09.54.277）。服务端不用装。
+
+1. 从 [GitHub Releases](https://github.com/lao-pan/G-Ray/releases) 下载 G-Ray 的 `.jar`，放进客户端实例的 `.minecraft/mods`。
 2. 进游戏按 `Insert`（默认）打开方块配置菜单，搜索并选择要显示/隐藏的方块，可自定义不同模式。
-3. 点「启用」后使用快捷键看效果，也可以给这套预设绑个键位。默认 `X` 开关透视，`C` 开关洞穴模式，`L` 切换全亮。
+3. 点「启用」看效果，也可以给这套预设绑个快捷键。默认 `X` 开关透视，`C` 开关洞穴模式，`L` 切换全亮。
 
 ## 注意
 
