@@ -17,7 +17,7 @@ import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 import java.util.List;
 
-@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.0", acceptedMinecraftVersions = "[1.7.10]",
+@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.2", acceptedMinecraftVersions = "[1.7.10]",
     acceptableRemoteVersions = "*", dependencies = "required-after:angelica@[2.2.46];required-after:gregtech@[5.09.54.277]")
 public final class GRay {
     static final Logger LOG = LogManager.getLogger("G-Ray");
@@ -25,7 +25,7 @@ public final class GRay {
 
     @Mod.EventHandler public void prepare(FMLPreInitializationEvent event) {
         if (!event.getSide().isClient()) return;
-        settings = new Settings(event.getModConfigurationDirectory().toPath().resolve("grayxray.properties"));
+        settings = new Settings(event.getModConfigurationDirectory().toPath().resolve("grayxray.cfg"));
     }
 
     @Mod.EventHandler public void start(FMLPostInitializationEvent event) {

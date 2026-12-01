@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [MIT License](LICENSE)
 
-<img src="src/main/resources/grayxray-logo.png" alt="G-Ray pixel icon" width="128">
+<img src="docs/images/g-ray-cover.png" alt="G-Ray cover" width="480">
 
 Check how the machines downstairs are laid out without tearing up the floor. G-Ray is a Minecraft 1.7.10 client mod for GTNH that temporarily hides blocks from view.
 
@@ -12,6 +12,8 @@ Check how the machines downstairs are laid out without tearing up the floor. G-R
 - Search by keyword, wildcard, or Ore Dictionary entry, and edit matching results in bulk.
 - You can also use it to find ores, view caves, or turn on fullbright.
 
+![G-Ray in-game screenshot in GTNH](docs/images/g-ray-in-game.png)
+
 ## Installation and use
 
 This release targets GTNH 2.9.2 (Angelica 2.2.46 and GregTech 5.09.54.277). No server-side installation is needed.
@@ -19,6 +21,10 @@ This release targets GTNH 2.9.2 (Angelica 2.2.46 and GregTech 5.09.54.277). No s
 1. Download the G-Ray `.jar` from [GitHub Releases](https://github.com/lao-pan/G-Ray/releases) and place it in your client's `.minecraft/mods` folder.
 2. In-game, press `Insert` (default) to open the block menu. Search for blocks, choose which ones to show or hide, and save different profiles as needed.
 3. Click **Use** to try a profile. You can also bind a hotkey to it. By default, `X` toggles X-ray, `C` toggles cave mode, and `L` toggles fullbright.
+
+With NECH installed (either standalone or bundled with NEIGuess), plain keywords can match block names by pinyin or initials. No changes to other mods’ settings are needed.
+
+G-Ray stores its settings in `config/grayxray.cfg`, created the first time you save settings in-game. If the config cannot be read, G-Ray uses defaults for that session and leaves the file untouched.
 
 ## Usage notice
 

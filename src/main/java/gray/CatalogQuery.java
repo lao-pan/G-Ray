@@ -71,7 +71,7 @@ final class CatalogQuery {
                     for (String tag : wildcardTags) if (test(tag)) return true;
                     return false;
                 case GT: return gtMaterial != null && test(gtMaterial);
-                default: return test(label) || test(key);
+                default: return test(label) || test(key) || (!wildcard && NechSearch.matches(label, pattern));
             }
         }
 

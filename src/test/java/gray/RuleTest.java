@@ -1,6 +1,6 @@
 package gray;
 
-import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,9 +9,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.concurrent.FutureTask;
 import java.util.function.IntPredicate;
+import cpw.mods.fml.relauncher.FMLInjectionData;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
@@ -42,8 +42,8 @@ public final class RuleTest {
         check(!Settings.defaults(false).visible("minecraft:stone", null), "X-Ray starts with stone hidden");
         check(Settings.defaults(true).visible("minecraft:stone", null), "Cave profile starts with stone visible");
 
-        persistence(Path.of(args[0]).resolve("rule-test/settings.properties"), group);
-        catalogQueries();
+        persistence(Path.of(args[0]).resolve("rule-test/grayxray.cfg"), group);
+        catalogQueries(args.length == 2 && "--nech".equals(args[1]));
         bulkRules();
         caveSurface();
         Bootstrap.func_151354_b();
@@ -52,7 +52,13 @@ public final class RuleTest {
         System.out.println("RuleTest passed: rules, search, bulk scope, placed variants, shortcuts, persistence and render scopes.");
     }
 
-    private static void catalogQueries() {
+    private static void catalogQueries(boolean expectPinyin) {
+        check(matches("tongkuang") == expectPinyin && matches("tk mod:gregtech") == expectPinyin,
+            "NECH optionally matches full pinyin and initials in display names");
+        check(!matches("tongkuang mod:minecraft") && !matches("*tongkuang*") && !matches("ore:tongkuang"),
+            "pinyin preserves AND, glob and field semantics");
+        check(!new CatalogQuery("tongkuang").matches("stone", "test:红铜矿", "test:红铜矿", List.of(), List.of(), null),
+            "pinyin does not apply to registry keys");
         check(matches("铜 mod:GregTech"), "ordinary words and mod filter are ANDed");
         check(!matches("铜 mod:minecraft"), "nonmatching mod excludes even if label matches");
         check(matches("id:gregtech:ore.* id:*#20?5"), "registry and exact variant key glob");
@@ -140,20 +146,18 @@ public final class RuleTest {
 
     private static void persistence(Path path, RuleSet group) throws Exception {
         Files.createDirectories(path.getParent());
-        Properties old = new Properties();
-        old.setProperty("format", "1");
-        old.setProperty("xray.default", "false");
-        group.overrides().forEach((k, v) -> old.setProperty("xray.block." + k, v.toString()));
-        old.setProperty("cave.default", "true");
-        old.setProperty("cave.block.othermod:a.b", "false");
-        write(path, old);
-        byte[] initial = Files.readAllBytes(path);
+        Field minecraftHome = FMLInjectionData.class.getDeclaredField("minecraftHome");
+        minecraftHome.setAccessible(true);
+        minecraftHome.set(null, path.getParent().toFile());
+        Path fresh = path.resolveSibling("fresh").resolve(path.getFileName());
+        Settings defaults = new Settings(fresh);
+        check(!Files.exists(fresh) && defaults.save(), "fresh profile writes .cfg only upon save");
+        Settings freshReload = new Settings(fresh);
+        check(freshReload.profiles().size() == 2 && freshReload.get(Profile.XRAY).rules.overrides().equals(Settings.defaults(false).overrides())
+            && freshReload.save(), "empty custom list and built-in defaults survive reload");
         Settings store = new Settings(path);
-        Profile xray = store.get(Profile.XRAY);
-        Profile cave = store.get(Profile.CAVE);
-        check(Arrays.equals(initial, Files.readAllBytes(path)), "reading format 1 never writes it");
-        check(!xray.rules.defaultVisible && xray.rules.overrides().equals(group.overrides()), "legacy X-Ray rules unchanged");
-        check(cave.cave && cave.rules.defaultVisible && !cave.rules.visible("othermod:a.b", null), "legacy cave rules unchanged");
+        Profile xray = store.get(Profile.XRAY).withRules(group);
+        Profile cave = store.get(Profile.CAVE).withRules(new RuleSet(true, Map.of("othermod:a.b", false)));
 
         Profile custom = Profile.create("矿脉测试", xray, true).withCave(true).withKey(32).withName("新矿脉");
         Profile blank = Profile.create("Blank", cave, false);
@@ -161,35 +165,32 @@ public final class RuleTest {
         check(blank.cave && blank.key == 0 && !blank.rules.defaultVisible && blank.rules.overrides().isEmpty(), "blank profile uses the current mode but not its rules");
         check(!Profile.validName("bad\u00a7name") && Profile.validName(custom.name), "profile name validation");
         store.replace(List.of(xray, cave, custom, blank));
-        check(store.save(), "can save format 2");
+        check(store.save(), "can save Forge config");
+        String cfg = Files.readString(path);
+        check(cfg.contains("# Configuration file") && cfg.contains("# Visibility when no block or variant rule matches.")
+            && cfg.contains("B:\"gregtech:ore.test#2041\"=false") && cfg.contains("S:name=新矿脉"),
+            "Forge config has comments, quoted variant keys and Unicode names");
+        check(!cfg.contains("I:format="), "new CFG has no format marker");
+        String previousCfg = cfg.replace("general {", "general {\n    I:format=1");
+        check(previousCfg.contains("I:format=1"), "fixture adds the old marker to general");
+        Files.writeString(path, previousCfg);
         Settings loaded = new Settings(path);
+        check(Files.readString(path).equals(previousCfg), "loading an existing CFG does not rewrite it");
         Profile reopened = loaded.get(custom.id);
         check(reopened != null && reopened.name.equals(custom.name) && reopened.cave && reopened.key == 32, "custom mode, display name and shortcut survive reload");
         check(reopened.rules.overrides().equals(group.overrides()) && !reopened.rules.defaultVisible, "custom profile preserves rule and variant keys");
-        shortcutConflicts(path, loaded, reopened);
         check(loaded.get(Profile.XRAY).rules.overrides().equals(group.overrides())
-            && loaded.get(Profile.CAVE).rules.overrides().equals(cave.rules.overrides()), "migration preserves both built-in profiles");
+            && loaded.get(Profile.CAVE).rules.overrides().equals(cave.rules.overrides()), "both built-in profiles survive reload");
+        shortcutConflicts(path, loaded, reopened);
+        check(!Files.readString(path).contains("I:format="), "saving an existing CFG drops the old marker");
         loaded.replace(List.of(xray, cave, custom));
         check(loaded.save() && new Settings(path).get(blank.id) == null, "deleted profiles stay deleted");
 
-        Properties invalid = new Properties();
-        invalid.setProperty("format", "3");
-        write(path, invalid);
-        assertReadOnly(path, "future format");
-        invalid.setProperty("format", "1");
-        invalid.setProperty("xray.default", "false");
-        invalid.setProperty("cave.default", "not-a-boolean");
-        write(path, invalid);
-        assertReadOnly(path, "invalid second profile");
-        invalid.setProperty("format", "2");
-        invalid.setProperty("cave.default", "false");
-        invalid.setProperty("profiles.custom", custom.id + "," + blank.id);
-        invalid.setProperty(custom.id + ".name", custom.name);
-        invalid.setProperty(blank.id + ".name", blank.name);
-        invalid.setProperty(custom.id + ".key", "32");
-        invalid.setProperty(blank.id + ".key", "32");
-        write(path, invalid);
-        assertReadOnly(path, "duplicate custom shortcut");
+        assertReadOnly(path, cfg.replace("B:defaultVisible=true", "B:defaultVisible=not-a-boolean"), "invalid CFG boolean");
+        assertReadOnly(path, cfg.replace("S:customProfiles <", "S:brokenCustomProfiles <"), "missing CFG profile order");
+        assertReadOnly(path, cfg.replace("B:cave=true", "B:brokenCave=true"), "incomplete custom profile");
+        assertReadOnly(path, cfg.replace("I:key=0", "I:key=32"), "duplicate custom shortcut");
+        assertReadOnly(path, cfg + "\n@invalid\n", "malformed CFG");
     }
 
     private static void shortcutConflicts(Path path, Settings loaded, Profile saved) {
@@ -209,11 +210,8 @@ public final class RuleTest {
         check(ShortcutPolicy.status(reopened.key, occupied) == ShortcutPolicy.Status.AVAILABLE, "lifting the conflict restores the same binding");
     }
 
-    private static void write(Path path, Properties values) throws Exception {
-        try (OutputStream out = Files.newOutputStream(path)) { values.store(out, "Fixture"); }
-    }
-
-    private static void assertReadOnly(Path path, String fixture) throws Exception {
+    private static void assertReadOnly(Path path, String contents, String fixture) throws Exception {
+        Files.writeString(path, contents);
         byte[] previous = Files.readAllBytes(path);
         Settings loaded = new Settings(path);
         check(loaded.profiles().size() == 2 && loaded.get(Profile.XRAY).rules.defaultVisible, fixture + " does not partially load");

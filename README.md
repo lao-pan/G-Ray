@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [MIT 许可证](LICENSE)
 
-<img src="src/main/resources/grayxray-logo.png" alt="G-Ray 像素图标" width="128">
+<img src="docs/images/g-ray-cover.png" alt="G-Ray 封面" width="480">
 
 看楼下机器再也不用拆地板了！G-Ray 是给 Minecraft 1.7.10（特指 GTNH）做的客户端 Mod，可以临时隐藏挡视线的方块。
 
@@ -12,6 +12,8 @@
 - 支持关键词、通配符和矿物词典搜索，可批量修改结果。
 - 也可以用来找矿、看洞穴或开全亮。
 
+![G-Ray 在 GTNH 中的实机截图](docs/images/g-ray-in-game.png)
+
 ## 安装与使用
 
 当前版本适用于 GTNH 2.9.2（Angelica 2.2.46、GregTech 5.09.54.277）。服务端不用装。
@@ -19,6 +21,10 @@
 1. 从 [GitHub Releases](https://github.com/lao-pan/G-Ray/releases) 下载 G-Ray 的 `.jar`，放进客户端实例的 `.minecraft/mods`。
 2. 进游戏按 `Insert`（默认）打开方块配置菜单，搜索并选择要显示/隐藏的方块，可自定义不同模式。
 3. 点「启用」看效果，也可以给这套预设绑个快捷键。默认 `X` 开关透视，`C` 开关洞穴模式，`L` 切换全亮。
+
+装有 NECH（或内置 NECH 的 NEIGuess）时，普通关键词也可以用拼音或首字母匹配方块显示名，无需改其他 Mod 的配置。
+
+G-Ray 只使用 `config/grayxray.cfg`，第一次在游戏里保存设置时会生成。如果配置无法读取，本次启动使用默认设置，并保留原文件。
 
 ## 注意
 
