@@ -3,6 +3,7 @@ package gray;
 import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -19,8 +20,13 @@ public final class Core implements IFMLLoadingPlugin, IEarlyMixinLoader {
     @Override public String getAccessTransformerClass() { return null; }
     @Override public String getMixinConfig() { return "mixins.grayxray.json"; }
     @Override public List<String> getMixins(Set<String> coreMods) {
-        if (!FMLLaunchHandler.side().isClient()
-            || !coreMods.contains("com.gtnewhorizons.angelica.loading.AngelicaTweaker")) return Collections.emptyList();
-        return Arrays.asList("MeshingTaskMixin", "WorldSliceMixin", "MainThreadTaskMixin", "TerrainFogMixin", "RenderBlocksAccess");
+        if (!FMLLaunchHandler.side().isClient()) return Collections.emptyList();
+        try {
+            HookCompatibility.checkTerrain(Core.class.getClassLoader());
+        } catch (IOException | RuntimeException | LinkageError e) {
+            throw new IllegalStateException("G-Ray requires compatible Angelica terrain hooks: " + e.getMessage(), e);
+        }
+        return Arrays.asList("MeshingTaskMixin", "WorldSliceMixin", "MainThreadTaskMixin", "TerrainFogMixin",
+            "RenderBlocksAccess", "EntityRendererAccess", "DynamicTextureMixin");
     }
 }

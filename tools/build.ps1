@@ -26,6 +26,12 @@ function Verify-Input([string] $Path, [string] $Hash) {
     return $Path
 }
 
+function Instance-Mod([string] $Pattern) {
+    $matches = @(Get-ChildItem -LiteralPath $mods -File -Filter $Pattern)
+    if ($matches.Count -ne 1) { throw "Expected one enabled mod matching $Pattern in $mods; found $($matches.Count)" }
+    return $matches[0].FullName
+}
+
 function Dependency([string] $Name, [string] $Url, [string] $Hash) {
     $target = Join-Path $cache $Name
     if (-not (Test-Path -LiteralPath $target)) {
@@ -50,9 +56,9 @@ $mcp = Dependency 'mcp-1.7.10-srg.zip' "$forgeMaven/de/oceanlabs/mcp/mcp/1.7.10/
 $guava = Dependency 'guava-17.0.jar' "$central/com/google/guava/guava/17.0/guava-17.0.jar" '8C36A80EA613D0B6B8040A17CF837C5BBE3677BC1B06A058A6C174FDB787EBBC'
 $log = Verify-Input (Join-Path $PrismData 'libraries\org\apache\logging\log4j\log4j-api\2.0-beta9-fixed\log4j-api-2.0-beta9-fixed.jar') '6370787096A14772972457E929AA07ED1B2E0EE83240396CE5165F5FEEEF377C'
 $mix = Verify-Input (Join-Path $mods '+unimixins-all-1.7.10-0.3.1.jar') 'AD0EA4F92DAF7BF7EC5C10E16258425E47929126954AEA5D80DF69CE26CD7318'
-$angelica = Verify-Input (Join-Path $mods 'angelica-2.2.46.jar') '4561602F0594EC84DD76FCFE7606D2EA47BB12FFFD7F02A9A411ECD187B06F7A'
-$greg = Verify-Input (Join-Path $mods 'gregtech-5.09.54.277.jar') '1D65FD14B71BECBF9A2B65B955D7F451C9782258AA13F24516F8912679C78803'
-$lib = Verify-Input (Join-Path $mods 'gtnhlib-0.11.58.jar') 'FB04D3C3522613DC0C7603D5BAF8DE3D99EF46B28FF7323A3D239F091AB5401D'
+$angelica = Instance-Mod 'angelica-*.jar'
+$greg = Instance-Mod 'gregtech-*.jar'
+$lib = Instance-Mod 'gtnhlib-*.jar'
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $mapping = Join-Path $run 'joined.srg'
@@ -78,7 +84,8 @@ $testCp = @($tests,$testCp,$commonsLang,$commonsIo) -join [IO.Path]::PathSeparat
 Invoke-Tool java @('-ea','-cp',$testCp,'gray.RuleTest',$run)
 
 $manifest = Join-Path $root 'tools/manifest.mf'
-$candidate = Join-Path $run 'G-Ray-0.1.2.jar'
+$modInfo = Get-Content -Raw -LiteralPath (Join-Path $root 'src/main/resources/mcmod.info') | ConvertFrom-Json
+$candidate = Join-Path $run "G-Ray-$($modInfo.version).jar"
 Invoke-Tool jar @('--create','--file',$candidate,'--manifest',$manifest,'-C',$classes,'.','-C',(Join-Path $root 'src/main/resources'),'.','-C',$root,'LICENSE')
 & (Join-Path $PSScriptRoot 'verify-hooks.ps1') $candidate $angelica $mcSrg
 $artifact = Join-Path $dist (Split-Path -Leaf $candidate)

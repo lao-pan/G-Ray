@@ -1,5 +1,6 @@
 package gray;
 
+import java.util.Arrays;
 import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
@@ -9,10 +10,16 @@ import net.minecraft.world.IBlockAccess;
 public final class RenderMask {
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();
     private static final State DISABLED = new State(null, null, false, false);
+    private static final int[] FULL_LIGHTMAP = new int[16 * 16];
     private static volatile State active = DISABLED;
 
-    static void publish(BlockVisibility visibility, RuleSet rules, boolean cave, boolean fullBright) {
-        active = new State(visibility, rules, cave, fullBright);
+    static { Arrays.fill(FULL_LIGHTMAP, 0xFFFFFFFF); }
+
+    static boolean publish(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright) {
+        State previous = active;
+        State next = new State(visibility, rules, cave, manualFullBright);
+        active = next;
+        return previous.lightmapFullBright() != next.lightmapFullBright();
     }
 
     @FunctionalInterface
@@ -24,7 +31,7 @@ public final class RenderMask {
 
     public static Frame enter(IBlockAccess access, State state) {
         Frame previous = CURRENT.get();
-        if (access != null && (state.rules != null || state.fullBright)) CURRENT.set(new Frame(access, state));
+        if (access != null && state.rules != null) CURRENT.set(new Frame(access, state));
         else if (previous != null) CURRENT.remove();
         return previous;
     }
@@ -61,20 +68,27 @@ public final class RenderMask {
 
     public static boolean showAllFaces(IBlockAccess access) {
         Frame frame = CURRENT.get();
-        return frame != null && frame.access == access && frame.state.rules != null && !frame.state.cave;
+        return frame != null && frame.access == access && frame.state.terrainFullBright;
     }
 
-    public static boolean noFog() { return active.fullBright; }
+    public static boolean noFog() {
+        State state = active;
+        return state.terrainFullBright || state.manualFullBright;
+    }
+
+    public static int[] lightmapPixels(int[] original, boolean worldLightmap) {
+        return worldLightmap && active.lightmapFullBright() ? FULL_LIGHTMAP : original;
+    }
 
     public static boolean fullBright(IBlockAccess access) {
         Frame frame = CURRENT.get();
-        return frame != null && frame.access == access && frame.state.fullBright;
+        return frame != null && frame.access == access && frame.state.terrainFullBright;
     }
 
     public static int light(IBlockAccess access, int packed) {
         Frame frame = CURRENT.get();
         if (frame == null || frame.access != access) return packed;
-        return CaveSurface.lightFloor(packed, frame.state.fullBright ? 15 : frame.state.cave ? 10 : 0);
+        return CaveSurface.lightFloor(packed, frame.state.terrainFullBright ? 15 : frame.state.cave ? 10 : 0);
     }
 
     /** Reads saved sky light without going through any of the terrain light overrides. */
@@ -106,12 +120,16 @@ public final class RenderMask {
         final BlockVisibility visibility;
         final RuleSet rules;
         final boolean cave;
-        final boolean fullBright;
-        State(BlockVisibility visibility, RuleSet rules, boolean cave, boolean fullBright) {
+        final boolean terrainFullBright;
+        final boolean manualFullBright;
+        State(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright) {
             this.visibility = rules == null ? null : Objects.requireNonNull(visibility);
             this.rules = rules;
             this.cave = cave && rules != null;
-            this.fullBright = fullBright;
+            this.terrainFullBright = rules != null && !this.cave;
+            this.manualFullBright = manualFullBright;
         }
+
+        boolean lightmapFullBright() { return manualFullBright || rules != null; }
     }
 }

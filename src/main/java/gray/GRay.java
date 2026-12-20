@@ -8,6 +8,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import gray.mixin.EntityRendererAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.ChatComponentText;
@@ -15,16 +16,22 @@ import net.minecraft.util.StatCollector;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
+import java.io.IOException;
 import java.util.List;
 
-@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.2", acceptedMinecraftVersions = "[1.7.10]",
-    acceptableRemoteVersions = "*", dependencies = "required-after:angelica@[2.2.46];required-after:gregtech@[5.09.54.277]")
+@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.3", acceptedMinecraftVersions = "[1.7.10]",
+    acceptableRemoteVersions = "*", dependencies = "required-after:angelica;required-after:gregtech")
 public final class GRay {
     static final Logger LOG = LogManager.getLogger("G-Ray");
     private Settings settings;
 
     @Mod.EventHandler public void prepare(FMLPreInitializationEvent event) {
         if (!event.getSide().isClient()) return;
+        try {
+            HookCompatibility.checkOres(GRay.class.getClassLoader());
+        } catch (IOException | RuntimeException | LinkageError e) {
+            throw new IllegalStateException("G-Ray requires compatible GregTech ore hooks: " + e.getMessage(), e);
+        }
         settings = new Settings(event.getModConfigurationDirectory().toPath().resolve("grayxray.cfg"));
     }
 
@@ -83,7 +90,7 @@ public final class GRay {
             }
             if (l) {
                 bright = !bright;
-                refresh();
+                publishRenderState(mc);
                 notify(text("key.bright") + ": " + text(bright ? "on" : "off"));
             }
             if (openMenu) mc.func_147108_a(new CatalogScreen(this, catalog(), settings.profiles(), active));
@@ -112,7 +119,7 @@ public final class GRay {
             if (mc.field_71441_e == null && (active != null || bright)) {
                 active = null;
                 bright = false;
-                RenderMask.publish(null, null, false, false);
+                publishRenderState(mc);
             }
             if (catalog != null) catalog.consume();
         }
@@ -135,12 +142,18 @@ public final class GRay {
         }
 
         private void refresh() {
+            Minecraft mc = Minecraft.func_71410_x();
+            publishRenderState(mc);
+            if (mc.field_71441_e != null && mc.field_71438_f != null) mc.field_71438_f.func_72712_a();
+        }
+
+        private void publishRenderState(Minecraft mc) {
             Profile profile = settings.get(active);
             RenderMask.BlockVisibility visibility = profile == null ? null : catalog()::isVisible;
-            RenderMask.publish(visibility, profile == null ? null : profile.rules,
-                profile != null && profile.cave, bright || (profile != null && !profile.cave));
-            Minecraft mc = Minecraft.func_71410_x();
-            if (mc.field_71441_e != null && mc.field_71438_f != null) mc.field_71438_f.func_72712_a();
+            boolean lightmapChanged = RenderMask.publish(visibility, profile == null ? null : profile.rules, profile != null && profile.cave, bright);
+            if (lightmapChanged && mc.field_71460_t != null) {
+                ((EntityRendererAccess) mc.field_71460_t).grayxray$setLightmapDirty(true);
+            }
         }
 
         private static void notify(String message) {

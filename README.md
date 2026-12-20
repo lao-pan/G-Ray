@@ -16,7 +16,7 @@
 
 ## 安装与使用
 
-当前版本适用于 GTNH 2.9.2（Angelica 2.2.46、GregTech 5.09.54.277）。服务端不用装。
+G-Ray 0.1.3 支持 GTNH 2.9.2 和 2.9.3，需要 Angelica 的 Celeritas 渲染器和 GregTech。能否兼容其他版本取决于实际使用的接口。关键接口缺失或变化时，启动日志会指出具体原因。服务端不用装。
 
 1. 从 [GitHub Releases](https://github.com/lao-pan/G-Ray/releases) 下载 G-Ray 的 `.jar`，放进客户端实例的 `.minecraft/mods`。
 2. 进游戏按 `Insert`（默认）打开方块配置菜单，搜索并选择要显示/隐藏的方块，可自定义不同模式。

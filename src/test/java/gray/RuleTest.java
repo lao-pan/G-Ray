@@ -2,6 +2,8 @@ package gray;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -46,10 +48,30 @@ public final class RuleTest {
         catalogQueries(args.length == 2 && "--nech".equals(args[1]));
         bulkRules();
         caveSurface();
+        hookCompatibility();
         Bootstrap.func_151354_b();
         stairPlacementRules();
         renderFrames();
-        System.out.println("RuleTest passed: rules, search, bulk scope, placed variants, shortcuts, persistence and render scopes.");
+        lightmapToggle();
+        System.out.println("RuleTest passed: rules, search, bulk scope, placed variants, shortcuts, persistence, render scopes and lightmap.");
+    }
+
+    private static void hookCompatibility() throws IOException {
+        ClassLoader loader = RuleTest.class.getClassLoader();
+        HookCompatibility.checkTerrain(loader);
+        HookCompatibility.checkOres(loader);
+        String fog = "com/gtnewhorizons/angelica/client/rendering/AngelicaFogService.class";
+        ClassLoader withoutFog = new ClassLoader(loader) {
+            @Override public InputStream getResourceAsStream(String name) {
+                return fog.equals(name) ? null : super.getResourceAsStream(name);
+            }
+        };
+        try {
+            HookCompatibility.checkTerrain(withoutFog);
+            throw new AssertionError("missing terrain hook class was accepted");
+        } catch (IOException expected) {
+            check(expected.getMessage().contains("AngelicaFogService"), "reports the missing terrain hook class");
+        }
     }
 
     private static void catalogQueries(boolean expectPinyin) {
@@ -262,17 +284,18 @@ public final class RuleTest {
             check(RenderMask.filter(terrain, 3, 4, 5, stone) == stone, "cave neighbor lookups are not rule-filtered");
             check(RenderMask.meshBlock(terrain, 3, 4, 5, stone) == Blocks.field_150350_a, "cave surfaces use the same injected selection");
             check(((RenderMask.CaveAccess) terrain).grayxray$rawCaveSky(0, 0, 0) == 0, "fullbright does not replace cave classification input");
-            check(RenderMask.noFog() && RenderMask.light(terrain, 0) == 0xF000F0, "enabled fullbright affects the terrain frame");
+            check(RenderMask.noFog() && RenderMask.light(terrain, 0) == 0xA0, "L removes fog and leaves cave mesh lighting intact");
             check(RenderMask.light(unrelated, 0) == 0 && !RenderMask.showAllFaces(unrelated), "frame changes do not leak to other accesses");
             RenderMask.Frame outer = RenderMask.enter(terrain, disabled);
             try { check(!RenderMask.cave() && RenderMask.light(terrain, 0) == 0, "disabled nested work sees no mask"); }
             finally { RenderMask.restore(outer); }
             check(RenderMask.cave(), "restores the outer frame");
         } finally { RenderMask.restore(previous); }
-        RenderMask.publish(visibility, selection, false, true);
+        RenderMask.publish(visibility, selection, false, false);
         previous = RenderMask.enter(terrain, RenderMask.snapshot());
         try {
             check(!RenderMask.cave() && RenderMask.showAllFaces(terrain), "X-Ray forces faces on its terrain draw only");
+            check(RenderMask.noFog() && RenderMask.light(terrain, 0) == 0xF000F0, "X-Ray retains full terrain light without L");
             check(RenderMask.filter(terrain, 3, 4, 5, stone) == Blocks.field_150350_a, "mask applies the injected selection");
             check(RenderMask.filter(unrelated, 3, 4, 5, stone) == stone, "filter does not call selection for unrelated access");
             FutureTask<Block> fromOtherThread = new FutureTask<>(() -> RenderMask.filter(terrain, 3, 4, 5, stone));
@@ -282,6 +305,37 @@ public final class RuleTest {
         finally { RenderMask.restore(previous); }
         RenderMask.publish(null, null, false, false);
         check(!RenderMask.noFog() && RenderMask.light(terrain, 0) == 0, "leaving the frame and toggling off restores vanilla values");
+    }
+
+    private static void lightmapToggle() {
+        int[] original = new int[16 * 16];
+        Arrays.fill(original, 0xFF182030);
+        check(RenderMask.lightmapPixels(original, true) == original, "normal lightmap uploads its original pixels");
+        check(RenderMask.publish(null, null, false, true), "L alone invalidates the lightmap");
+        try {
+            check(RenderMask.noFog(), "L removes terrain fog without a profile");
+            check(RenderMask.lightmapPixels(original, false) == original, "L leaves other dynamic textures intact");
+            int[] bright = RenderMask.lightmapPixels(original, true);
+            check(bright.length == original.length && Arrays.stream(bright).allMatch(pixel -> pixel == 0xFFFFFFFF),
+                "every world lightmap sample is full white");
+            check(Arrays.stream(original).allMatch(pixel -> pixel == 0xFF182030), "L preserves the original lightmap pixels");
+            check(RenderMask.publish(null, null, false, false), "turning L off invalidates the lightmap");
+            check(RenderMask.lightmapPixels(original, true) == original, "L alone restores normal pixels");
+
+            RuleSet rules = new RuleSet(false, Map.of());
+            RenderMask.BlockVisibility visibility = (ruleSet, access, block, x, y, z) -> true;
+            check(RenderMask.publish(visibility, rules, false, false), "X-Ray alone invalidates the lightmap");
+            check(RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == bright, "X-Ray lights entities without L");
+            check(RenderMask.publish(null, null, false, false), "turning X-Ray off invalidates the lightmap");
+            check(RenderMask.publish(visibility, rules, true, false), "Cave mode alone invalidates the lightmap");
+            check(!RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == bright, "Cave mode lights entities and keeps fog without L");
+            check(!RenderMask.publish(visibility, rules, false, false), "switching from Cave to X-Ray keeps the lightmap bright");
+            check(!RenderMask.publish(visibility, rules, false, true), "turning L on during X-Ray keeps effective light unchanged");
+            check(!RenderMask.publish(null, null, false, true), "leaving X-Ray keeps manual fullbright");
+            check(RenderMask.lightmapPixels(original, true) == bright, "manual fullbright survives turning off a profile");
+            check(RenderMask.publish(null, null, false, false), "the last light source invalidates the lightmap when turned off");
+        } finally { RenderMask.publish(null, null, false, false); }
+        check(!RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == original, "turning L off restores normal fog and pixels");
     }
 
     private static void check(boolean condition, String message) {

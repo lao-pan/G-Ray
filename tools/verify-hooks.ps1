@@ -39,11 +39,14 @@ $null = Inspect $MinecraftSrg 'net.minecraft.world.ChunkCache' @('func_147439_a(
 $null = Inspect $MinecraftSrg 'net.minecraft.client.renderer.RenderGlobal' @('void func_72712_a()')
 $renderBlocks = Inspect $MinecraftSrg 'net.minecraft.client.renderer.RenderBlocks' @('boolean field_147837_f;')
 Assert-Call $renderBlocks 'func_147753_b' '(Z)V' 'Field field_147837_f:Z'
+$null = Inspect $MinecraftSrg 'net.minecraft.client.renderer.EntityRenderer' @('DynamicTexture field_78513_d;', 'boolean field_78536_aa;')
+$dynamicTexture = Inspect $MinecraftSrg 'net.minecraft.client.renderer.texture.DynamicTexture' @('void func_110564_a()')
+Assert-Call $dynamicTexture 'func_110564_a' '()V' 'TextureUtil.func_110988_a:(I[III)V'
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($Artifact)
 try {
-    foreach ($required in 'META-INF/MANIFEST.MF','LICENSE','mcmod.info','grayxray-logo.png','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
+    foreach ($required in 'META-INF/MANIFEST.MF','LICENSE','mcmod.info','grayxray-logo.png','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/mixin/EntityRendererAccess.class','gray/mixin/DynamicTextureMixin.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
         if ($null -eq $zip.GetEntry($required)) { throw "Missing artifact entry: $required" }
     }
     $reader = [IO.StreamReader]::new($zip.GetEntry('META-INF/MANIFEST.MF').Open())
