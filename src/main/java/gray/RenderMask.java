@@ -9,17 +9,17 @@ import net.minecraft.world.IBlockAccess;
 /** Only the exact block access currently being used by the terrain task is filtered. */
 public final class RenderMask {
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();
-    private static final State DISABLED = new State(null, null, false, false);
+    private static final State DISABLED = new State(null, null, false, false, false);
     private static final int[] FULL_LIGHTMAP = new int[16 * 16];
     private static volatile State active = DISABLED;
 
     static { Arrays.fill(FULL_LIGHTMAP, 0xFFFFFFFF); }
 
-    static boolean publish(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright) {
+    static boolean publish(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright, boolean shaders) {
         State previous = active;
-        State next = new State(visibility, rules, cave, manualFullBright);
+        State next = new State(visibility, rules, cave, manualFullBright, shaders);
         active = next;
-        return previous.lightmapFullBright() != next.lightmapFullBright();
+        return previous.vanillaFullBright() != next.vanillaFullBright();
     }
 
     @FunctionalInterface
@@ -77,17 +77,22 @@ public final class RenderMask {
     }
 
     public static int[] lightmapPixels(int[] original, boolean worldLightmap) {
-        return worldLightmap && active.lightmapFullBright() ? FULL_LIGHTMAP : original;
+        return worldLightmap && active.vanillaFullBright() ? FULL_LIGHTMAP : original;
+    }
+
+    public static float shaderNightVision(float original) {
+        State state = active;
+        return state.shaders && state.fullBrightRequested() ? 1.0F : original;
     }
 
     public static boolean fullBright(IBlockAccess access) {
         Frame frame = CURRENT.get();
-        return frame != null && frame.access == access && frame.state.terrainFullBright;
+        return frame != null && frame.access == access && !frame.state.shaders && frame.state.terrainFullBright;
     }
 
     public static int light(IBlockAccess access, int packed) {
         Frame frame = CURRENT.get();
-        if (frame == null || frame.access != access) return packed;
+        if (frame == null || frame.access != access || frame.state.shaders) return packed;
         return CaveSurface.lightFloor(packed, frame.state.terrainFullBright ? 15 : frame.state.cave ? 10 : 0);
     }
 
@@ -122,14 +127,17 @@ public final class RenderMask {
         final boolean cave;
         final boolean terrainFullBright;
         final boolean manualFullBright;
-        State(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright) {
+        final boolean shaders;
+        State(BlockVisibility visibility, RuleSet rules, boolean cave, boolean manualFullBright, boolean shaders) {
             this.visibility = rules == null ? null : Objects.requireNonNull(visibility);
             this.rules = rules;
             this.cave = cave && rules != null;
             this.terrainFullBright = rules != null && !this.cave;
             this.manualFullBright = manualFullBright;
+            this.shaders = shaders;
         }
 
-        boolean lightmapFullBright() { return manualFullBright || rules != null; }
+        boolean fullBrightRequested() { return manualFullBright || rules != null; }
+        boolean vanillaFullBright() { return !shaders && fullBrightRequested(); }
     }
 }

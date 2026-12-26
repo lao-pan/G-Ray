@@ -13,13 +13,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.StatCollector;
+import net.irisshaders.iris.api.v0.IrisApi;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 import java.io.IOException;
 import java.util.List;
 
-@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.3", acceptedMinecraftVersions = "[1.7.10]",
+@Mod(modid = "grayxray", name = "G-Ray", version = "0.1.4", acceptedMinecraftVersions = "[1.7.10]",
     acceptableRemoteVersions = "*", dependencies = "required-after:angelica;required-after:gregtech")
 public final class GRay {
     static final Logger LOG = LogManager.getLogger("G-Ray");
@@ -120,6 +121,9 @@ public final class GRay {
                 active = null;
                 bright = false;
                 publishRenderState(mc);
+            } else if ((active != null || bright) && RenderMask.snapshot().shaders != IrisApi.getInstance().isShaderPackInUse()) {
+                if (active != null) refresh();
+                else publishRenderState(mc);
             }
             if (catalog != null) catalog.consume();
         }
@@ -150,7 +154,8 @@ public final class GRay {
         private void publishRenderState(Minecraft mc) {
             Profile profile = settings.get(active);
             RenderMask.BlockVisibility visibility = profile == null ? null : catalog()::isVisible;
-            boolean lightmapChanged = RenderMask.publish(visibility, profile == null ? null : profile.rules, profile != null && profile.cave, bright);
+            boolean shaders = mc.field_71441_e != null && IrisApi.getInstance().isShaderPackInUse();
+            boolean lightmapChanged = RenderMask.publish(visibility, profile == null ? null : profile.rules, profile != null && profile.cave, bright, shaders);
             if (lightmapChanged && mc.field_71460_t != null) {
                 ((EntityRendererAccess) mc.field_71460_t).grayxray$setLightmapDirty(true);
             }

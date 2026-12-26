@@ -24,9 +24,9 @@ public final class Core implements IFMLLoadingPlugin, IEarlyMixinLoader {
         try {
             HookCompatibility.checkTerrain(Core.class.getClassLoader());
         } catch (IOException | RuntimeException | LinkageError e) {
-            throw new IllegalStateException("G-Ray requires compatible Angelica terrain hooks: " + e.getMessage(), e);
+            throw new IllegalStateException("G-Ray requires compatible Angelica terrain and shader hooks: " + e.getMessage(), e);
         }
         return Arrays.asList("MeshingTaskMixin", "WorldSliceMixin", "MainThreadTaskMixin", "TerrainFogMixin",
-            "RenderBlocksAccess", "EntityRendererAccess", "DynamicTextureMixin");
+            "RenderBlocksAccess", "EntityRendererAccess", "DynamicTextureMixin", "ShaderNightVisionMixin");
     }
 }

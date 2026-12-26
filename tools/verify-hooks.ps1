@@ -34,6 +34,8 @@ foreach ($release in '8','17','21') {
     $null = Inspect $Angelica "$package.AngelicaMainThreadMeshingTask" @('void initBlockAccess()', 'net/minecraft/world/ChunkCache."<init>":(Lnet/minecraft/world/World;IIIIIII)V') $release
     $null = Inspect $Angelica "$package.threading.ThreadedAngelicaChunkBuilderMeshingTask" @('WorldSlice.copyData:', 'AngelicaChunkBuilderMeshingTask.execute:') $release
     $null = Inspect $Angelica 'com.gtnewhorizons.angelica.client.rendering.AngelicaFogService' @('ChunkFogMode getFogMode()', 'float getFogCutoff()') $release
+    $null = Inspect $Angelica 'net.coderbot.iris.uniforms.CommonUniforms' @('static float getNightVision()') $release
+    $null = Inspect $Angelica 'net.irisshaders.iris.api.v0.IrisApi' @('boolean isShaderPackInUse()') $release
 }
 $null = Inspect $MinecraftSrg 'net.minecraft.world.ChunkCache' @('func_147439_a(int, int, int)', 'func_72802_i(int, int, int, int)', 'func_72812_b(net.minecraft.world.EnumSkyBlock, int, int, int)')
 $null = Inspect $MinecraftSrg 'net.minecraft.client.renderer.RenderGlobal' @('void func_72712_a()')
@@ -46,7 +48,7 @@ Assert-Call $dynamicTexture 'func_110564_a' '()V' 'TextureUtil.func_110988_a:(I[
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($Artifact)
 try {
-    foreach ($required in 'META-INF/MANIFEST.MF','LICENSE','mcmod.info','grayxray-logo.png','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/mixin/EntityRendererAccess.class','gray/mixin/DynamicTextureMixin.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
+    foreach ($required in 'META-INF/MANIFEST.MF','LICENSE','mcmod.info','grayxray-logo.png','mixins.grayxray.json','gray/Core.class','gray/GRay.class','gray/mixin/MeshingTaskMixin.class','gray/mixin/WorldSliceMixin.class','gray/mixin/MainThreadTaskMixin.class','gray/mixin/TerrainFogMixin.class','gray/mixin/RenderBlocksAccess.class','gray/mixin/EntityRendererAccess.class','gray/mixin/DynamicTextureMixin.class','gray/mixin/ShaderNightVisionMixin.class','gray/RenderMask$CaveAccess.class','assets/grayxray/lang/en_US.lang','assets/grayxray/lang/zh_CN.lang') {
         if ($null -eq $zip.GetEntry($required)) { throw "Missing artifact entry: $required" }
     }
     $reader = [IO.StreamReader]::new($zip.GetEntry('META-INF/MANIFEST.MF').Open())

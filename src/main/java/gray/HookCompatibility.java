@@ -51,6 +51,8 @@ final class HookCompatibility {
         method(fog, "getFogMode", "()" + fogMode);
         method(fog, "getFogCutoff", "()F");
         field(read(loader, fogMode.substring(1, fogMode.length() - 1)), "NONE", fogMode, true);
+        method(read(loader, "net/coderbot/iris/uniforms/CommonUniforms"), "getNightVision", "()F");
+        method(read(loader, "net/irisshaders/iris/api/v0/IrisApi"), "isShaderPackInUse", "()Z");
     }
 
     static void checkOres(ClassLoader loader) throws IOException {

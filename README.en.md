@@ -16,7 +16,7 @@ Check how the machines downstairs are laid out without tearing up the floor. G-R
 
 ## Installation and use
 
-G-Ray 0.1.3 supports GTNH 2.9.2 and 2.9.3 with Angelica's Celeritas renderer and GregTech. Compatibility with other versions depends on the interfaces G-Ray uses. If a required interface is missing or has changed, the startup log reports the specific reason. No server-side installation is needed.
+G-Ray 0.1.4 supports GTNH 2.9.2 and 2.9.3 with Angelica's Celeritas renderer and GregTech. X-ray and cave mode brighten the scene automatically, and you can also toggle fullbright on its own. With shaders enabled, the effect depends on the shader pack's night vision implementation. Compatibility with other versions depends on the interfaces G-Ray uses. If a required interface is missing or has changed, the startup log reports the specific reason. No server-side installation is needed.
 
 1. Download the G-Ray `.jar` from [GitHub Releases](https://github.com/lao-pan/G-Ray/releases) and place it in your client's `.minecraft/mods` folder.
 2. In-game, press `Insert` (default) to open the block menu. Search for blocks, choose which ones to show or hide, and save different profiles as needed.

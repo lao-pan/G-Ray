@@ -53,6 +53,7 @@ public final class RuleTest {
         stairPlacementRules();
         renderFrames();
         lightmapToggle();
+        shaderFullBright();
         System.out.println("RuleTest passed: rules, search, bulk scope, placed variants, shortcuts, persistence, render scopes and lightmap.");
     }
 
@@ -277,7 +278,7 @@ public final class RuleTest {
                 "render forwards the snapshot, raw access and exact block position");
             return false;
         };
-        RenderMask.publish(visibility, selection, true, true);
+        RenderMask.publish(visibility, selection, true, true, false);
         RenderMask.Frame previous = RenderMask.enter(terrain, RenderMask.snapshot());
         try {
             check(RenderMask.cave() && !RenderMask.showAllFaces(terrain), "independent fullbright keeps cave faces unforced");
@@ -291,7 +292,7 @@ public final class RuleTest {
             finally { RenderMask.restore(outer); }
             check(RenderMask.cave(), "restores the outer frame");
         } finally { RenderMask.restore(previous); }
-        RenderMask.publish(visibility, selection, false, false);
+        RenderMask.publish(visibility, selection, false, false, false);
         previous = RenderMask.enter(terrain, RenderMask.snapshot());
         try {
             check(!RenderMask.cave() && RenderMask.showAllFaces(terrain), "X-Ray forces faces on its terrain draw only");
@@ -303,7 +304,7 @@ public final class RuleTest {
             check(fromOtherThread.get() == stone, "terrain filter is scoped to the current thread");
         }
         finally { RenderMask.restore(previous); }
-        RenderMask.publish(null, null, false, false);
+        RenderMask.publish(null, null, false, false, false);
         check(!RenderMask.noFog() && RenderMask.light(terrain, 0) == 0, "leaving the frame and toggling off restores vanilla values");
     }
 
@@ -311,7 +312,7 @@ public final class RuleTest {
         int[] original = new int[16 * 16];
         Arrays.fill(original, 0xFF182030);
         check(RenderMask.lightmapPixels(original, true) == original, "normal lightmap uploads its original pixels");
-        check(RenderMask.publish(null, null, false, true), "L alone invalidates the lightmap");
+        check(RenderMask.publish(null, null, false, true, false), "L alone invalidates the lightmap");
         try {
             check(RenderMask.noFog(), "L removes terrain fog without a profile");
             check(RenderMask.lightmapPixels(original, false) == original, "L leaves other dynamic textures intact");
@@ -319,23 +320,52 @@ public final class RuleTest {
             check(bright.length == original.length && Arrays.stream(bright).allMatch(pixel -> pixel == 0xFFFFFFFF),
                 "every world lightmap sample is full white");
             check(Arrays.stream(original).allMatch(pixel -> pixel == 0xFF182030), "L preserves the original lightmap pixels");
-            check(RenderMask.publish(null, null, false, false), "turning L off invalidates the lightmap");
+            check(RenderMask.publish(null, null, false, false, false), "turning L off invalidates the lightmap");
             check(RenderMask.lightmapPixels(original, true) == original, "L alone restores normal pixels");
 
             RuleSet rules = new RuleSet(false, Map.of());
             RenderMask.BlockVisibility visibility = (ruleSet, access, block, x, y, z) -> true;
-            check(RenderMask.publish(visibility, rules, false, false), "X-Ray alone invalidates the lightmap");
+            check(RenderMask.publish(visibility, rules, false, false, false), "X-Ray alone invalidates the lightmap");
             check(RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == bright, "X-Ray lights entities without L");
-            check(RenderMask.publish(null, null, false, false), "turning X-Ray off invalidates the lightmap");
-            check(RenderMask.publish(visibility, rules, true, false), "Cave mode alone invalidates the lightmap");
+            check(RenderMask.publish(null, null, false, false, false), "turning X-Ray off invalidates the lightmap");
+            check(RenderMask.publish(visibility, rules, true, false, false), "Cave mode alone invalidates the lightmap");
             check(!RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == bright, "Cave mode lights entities and keeps fog without L");
-            check(!RenderMask.publish(visibility, rules, false, false), "switching from Cave to X-Ray keeps the lightmap bright");
-            check(!RenderMask.publish(visibility, rules, false, true), "turning L on during X-Ray keeps effective light unchanged");
-            check(!RenderMask.publish(null, null, false, true), "leaving X-Ray keeps manual fullbright");
+            check(!RenderMask.publish(visibility, rules, false, false, false), "switching from Cave to X-Ray keeps the lightmap bright");
+            check(!RenderMask.publish(visibility, rules, false, true, false), "turning L on during X-Ray keeps effective light unchanged");
+            check(!RenderMask.publish(null, null, false, true, false), "leaving X-Ray keeps manual fullbright");
             check(RenderMask.lightmapPixels(original, true) == bright, "manual fullbright survives turning off a profile");
-            check(RenderMask.publish(null, null, false, false), "the last light source invalidates the lightmap when turned off");
-        } finally { RenderMask.publish(null, null, false, false); }
+            check(RenderMask.publish(null, null, false, false, false), "the last light source invalidates the lightmap when turned off");
+        } finally { RenderMask.publish(null, null, false, false, false); }
         check(!RenderMask.noFog() && RenderMask.lightmapPixels(original, true) == original, "turning L off restores normal fog and pixels");
+    }
+
+
+    private static void shaderFullBright() {
+        IBlockAccess terrain = caveAccess();
+        RuleSet rules = new RuleSet(false, Map.of());
+        RenderMask.BlockVisibility visibility = (ruleSet, access, block, x, y, z) -> true;
+        int packed = 0x200030;
+        int[] pixels = new int[16 * 16];
+        try {
+            RenderMask.publish(null, null, false, true, true);
+            check(RenderMask.shaderNightVision(0.25F) == 1.0F, "L alone enables shader night vision");
+            check(RenderMask.lightmapPixels(pixels, true) == pixels, "shader fullbright preserves the lightmap texture");
+            RenderMask.publish(null, null, false, false, true);
+            check(RenderMask.shaderNightVision(0.25F) == 0.25F, "turning L off restores actual night vision");
+
+            for (boolean cave : new boolean[] {false, true}) {
+                RenderMask.publish(visibility, rules, cave, false, true);
+                RenderMask.Frame previous = RenderMask.enter(terrain, RenderMask.snapshot());
+                try {
+                    check(RenderMask.shaderNightVision(0.0F) == 1.0F, "active profile enables shader night vision");
+                    check(RenderMask.light(terrain, packed) == packed && !RenderMask.fullBright(terrain), "shader mesh keeps original block and sky light");
+                    check(RenderMask.showAllFaces(terrain) == !cave && RenderMask.cave() == cave, "shader lighting preserves profile geometry");
+                } finally { RenderMask.restore(previous); }
+            }
+            check(RenderMask.publish(visibility, rules, true, false, false), "turning shaders off invalidates the vanilla lightmap");
+            check(RenderMask.shaderNightVision(0.25F) == 0.25F && RenderMask.lightmapPixels(pixels, true) != pixels,
+                "the active profile restores vanilla fullbright when shaders are disabled");
+        } finally { RenderMask.publish(null, null, false, false, false); }
     }
 
     private static void check(boolean condition, String message) {
